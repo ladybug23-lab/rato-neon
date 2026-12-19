@@ -6,6 +6,18 @@
 <title>Rato Neon</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101522;color:#eaf2ff;font:16px system-ui;min-height:100vh;display:grid;place-items:center;padding:18px}main{width:min(100%,480px)}h1{margin:0;color:#83ffc1;font-size:2rem}p{color:#aab8cf;margin:8px 0 16px}.stats{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin:12px 0;font-weight:600}.board{position:relative;border:2px solid #35445c;border-radius:16px;overflow:hidden}canvas{display:block;width:100%;aspect-ratio:1;background:#151e30}.overlay{position:absolute;inset:0;background:#101522cc;display:grid;place-content:center;text-align:center;padding:20px}.overlay[hidden]{display:none}button{border:0;border-radius:12px;background:#83ffc1;color:#10251c;font:inherit;font-weight:700;padding:12px 18px;cursor:pointer;touch-action:manipulation}.actions{display:flex;gap:10px;margin-top:12px}.actions button{flex:1}.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center;margin:14px auto}.pad button{background:#26364d;color:white;padding:10px}.up{grid-column:2}.left{grid-column:1}.hint{font-size:.85rem;text-align:center}
+
+body{
+ background-color:#100b25;
+ background-image:radial-gradient(ellipse at 12% 18%,#64207588,transparent 42%),
+ radial-gradient(ellipse at 88% 75%,#006c9180,transparent 40%),
+ linear-gradient(135deg,#100b25,#21103e 50%,#08182b);
+ background-attachment:fixed;
+}
+main{padding:18px;border:1px solid #a68aff45;border-radius:24px;
+ background:#11152bd9;box-shadow:0 0 32px #8b5cf633,0 0 70px #13c5ff19}
+h1{color:#8dffdf;text-shadow:0 0 14px #2cf5c778}
+.board{border:2px solid #a777ff;box-shadow:0 0 14px #a855f788,0 0 25px #22d3ee33}
 </style>
 </head>
 <body><main>
@@ -70,8 +82,13 @@ function grantRewards(){
  updateRewards();
 }
 function draw(){
- ctx.fillStyle='#151e30';ctx.fillRect(0,0,400,400);
- ctx.strokeStyle='#202c40';ctx.lineWidth=1;
+ const glow=ctx.createLinearGradient(0,0,400,400);
+ glow.addColorStop(0,'#24133f');glow.addColorStop(.5,'#121b36');glow.addColorStop(1,'#07354a');
+ ctx.fillStyle=glow;ctx.fillRect(0,0,400,400);
+ const halo=ctx.createRadialGradient(340,55,0,340,55,190);
+ halo.addColorStop(0,'#d946ef35');halo.addColorStop(1,'#d946ef00');
+ ctx.fillStyle=halo;ctx.fillRect(0,0,400,400);
+ ctx.strokeStyle='#79bfff25';ctx.lineWidth=1;
  for(let i=0;i<=400;i+=20){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,400);ctx.moveTo(0,i);ctx.lineTo(400,i);ctx.stroke()}
  for(const cheese of food){
  const x=cheese[0]*20,y=cheese[1]*20;
