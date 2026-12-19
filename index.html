@@ -10,8 +10,9 @@
 </head>
 <body><main>
 <h1>🐭 Rato Neon</h1>
-<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede. Com o escudo, o rato vira junto à parede. Aos 10 pontos, o gato cresce e acelera!</p>
+<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede. Com o escudo, o rato vira junto à parede. A cada 5 pontos ganhas um acessório e um poder. Aos 10 pontos, o gato cresce e acelera!</p>
 <div class="stats"><span>Pontos: <b id="score">0</b></span><span>Recorde: <b id="best">0</b></span><span id="shield">Escudo: 0</span><span id="level">Nível: 1</span></div>
+<p id="rewards" role="status">Próxima recompensa aos 5 pontos.</p>
 <div class="board"><canvas id="game" width="400" height="400" aria-label="Tabuleiro do jogo do rato"></canvas>
 <div class="overlay" id="overlay"><h2 id="message">Pronto?</h2><button id="start">Jogar</button></div></div>
 <div class="actions"><button id="pause">Pausa</button><button id="reset">Recomeçar</button></div>
@@ -23,6 +24,7 @@ const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
 const el=id=>document.getElementById(id);
 const dirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 let snake,dir,queued,food=[],cat,shield=false,steps=0,lastAte=false,score=0,best=0,state='ready',timer;
+let rewards=0,freezeTicks=0,doubleTicks=0,rewardMessage='';
 try{best=Number(localStorage.getItem('rato-neon-best'))||0}catch{}
 el('best').textContent=best;
 function placeFood(){
@@ -43,8 +45,29 @@ function placeFood(){
  }
 }
 function init(){
- clearTimeout(timer);snake=[[8,10],[7,10],[6,10]];dir=dirs.right;queued=null;score=0;food=[];lastAte=false;cat=[18,18];steps=0;shield=false;el('shield').textContent='Escudo: 0';
- el('score').textContent=0;el('level').textContent='Nível: 1';placeFood();draw();
+ clearTimeout(timer);snake=[[8,10],[7,10],[6,10]];dir=dirs.right;queued=null;score=0;food=[];lastAte=false;cat=[18,18];steps=0;shield=false;rewards=0;freezeTicks=0;doubleTicks=0;rewardMessage='';el('shield').textContent='Escudo: 0';
+ updateRewards();el('score').textContent=0;el('level').textContent='Nível: 1';placeFood();draw();
+}
+const accessories=['Chapéu','Óculos','Cachecol','Coroa','Laço','Capa'];
+const powers=['Escudo','Gato congelado','Pontos a dobrar'];
+function updateRewards(){
+ const active=[];
+ if(freezeTicks>0)active.push('Gato congelado');
+ if(doubleTicks>0)active.push('Pontos a dobrar');
+ el('rewards').textContent=(rewardMessage?rewardMessage+' · ':'')+
+ (active.length?'Ativo: '+active.join(', ')+' · ':'')+
+ 'Próxima recompensa aos '+((rewards+1)*5)+' pontos.';
+}
+function grantRewards(){
+ while(score>=(rewards+1)*5){
+ const i=rewards%3, accessory=accessories[rewards%accessories.length];
+ rewards++;
+ if(i===0){shield=true;el('shield').textContent='Escudo: 1'}
+ if(i===1)freezeTicks=35;
+ if(i===2)doubleTicks=35;
+ rewardMessage=accessory+' + '+powers[i];
+ }
+ updateRewards();
 }
 function draw(){
  ctx.fillStyle='#151e30';ctx.fillRect(0,0,400,400);
@@ -69,6 +92,21 @@ function draw(){
  ctx.fillStyle='#efadc0';ctx.beginPath();ctx.arc(-4,ey,2.4,0,Math.PI*2);ctx.fill();
  }
  ctx.fillStyle='#151e30';for(const ey of [-3,3]){ctx.beginPath();ctx.arc(4,ey,1.6,0,Math.PI*2);ctx.fill()}
+ // Accessories accumulate as rewards are earned.
+ if(rewards>=1){
+ ctx.fillStyle='#ffcf54';ctx.fillRect(-7,-12,11,5);ctx.fillRect(-10,-8,17,2);
+ }
+ if(rewards>=2){
+ ctx.strokeStyle='#4931a4';ctx.lineWidth=1.5;
+ for(const ey of [-3,3]){ctx.beginPath();ctx.arc(4,ey,2.7,0,Math.PI*2);ctx.stroke()}
+ }
+ if(rewards>=3){
+ ctx.fillStyle='#ff688e';ctx.fillRect(-8,-5,3,10);ctx.fillRect(-12,2,6,3);
+ }
+ if(rewards>=4){ctx.fillStyle='#ffd34d';ctx.beginPath();ctx.moveTo(-8,-12);ctx.lineTo(-8,-17);ctx.lineTo(-4,-14);ctx.lineTo(0,-18);ctx.lineTo(3,-12);ctx.closePath();ctx.fill()}
+ if(rewards>=5){ctx.fillStyle='#ff72bd';ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(-14,-4);ctx.lineTo(-14,4);ctx.closePath();ctx.fill()}
+ if(rewards>=6){ctx.fillStyle='#8466e8';ctx.fillRect(-18,-5,7,10)}
+ if(rewards>6){ctx.strokeStyle=['#7ceaff','#ff9d59','#b6ff78'][Math.floor((rewards-7)/3)%3];ctx.lineWidth=2;ctx.strokeRect(-8,-13,15,3)}
  ctx.fillStyle='#ff87a6';ctx.beginPath();ctx.arc(9,0,2.4,0,Math.PI*2);ctx.fill();ctx.restore();
  // Draw the pursuing cat.
  const cx=cat[0]*20+10,cy=cat[1]*20+10;
@@ -136,17 +174,22 @@ function tick(){
  state='over';show('Fim do jogo','Jogar de novo');return;
  }
  snake.unshift(head);
- if(eat){score+=lastAte?2:1;
+ if(eat){score+=(lastAte?2:1)*(doubleTicks>0?2:1);
  if(food[foodIndex][2]){shield=true;el('shield').textContent='Escudo: 1'}
  food.splice(foodIndex,1);el('score').textContent=score;
  if(score>best){best=score;el('best').textContent=best;try{localStorage.setItem('rato-neon-best',best)}catch{}}
+ grantRewards();
  if(score>=10&&el('level').textContent!=='Nível: 2'){
  el('level').textContent='Nível: 2';
  }
  placeFood();
  }else snake.pop();
  lastAte=eat;
- if(++steps%(score>=10?1:2)===0)moveCat();
+ steps++;
+ if(freezeTicks>0)freezeTicks--;
+ else if(steps%(score>=10?1:2)===0)moveCat();
+ if(doubleTicks>0)doubleTicks--;
+ updateRewards();
  if(cat[0]===snake[0][0]&&cat[1]===snake[0][1]&&!absorbCatch()){
  state='over';draw();show('O gato apanhou-te!','Jogar de novo');return;
  }
