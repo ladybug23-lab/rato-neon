@@ -10,7 +10,7 @@
 </head>
 <body><main>
 <h1>🐭 Rato Neon</h1>
-<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede. Com o escudo, o rato vira junto à parede. A cada 5 pontos ganhas um acessório e um poder. Aos 10 pontos, o gato cresce e acelera!</p>
+<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede. Com o escudo, o rato vira junto à parede. A cada 5 pontos ganhas um acessório e um poder. Aos 10 pontos, o gato acelera!</p>
 <div class="stats"><span>Pontos: <b id="score">0</b></span><span>Recorde: <b id="best">0</b></span><span id="shield">Escudo: 0</span><span id="level">Nível: 1</span></div>
 <p id="rewards" role="status">Próxima recompensa aos 5 pontos.</p>
 <div class="board"><canvas id="game" width="400" height="400" aria-label="Tabuleiro do jogo do rato"></canvas>
@@ -92,25 +92,25 @@ function draw(){
  ctx.fillStyle='#efadc0';ctx.beginPath();ctx.arc(-4,ey,2.4,0,Math.PI*2);ctx.fill();
  }
  ctx.fillStyle='#151e30';for(const ey of [-3,3]){ctx.beginPath();ctx.arc(4,ey,1.6,0,Math.PI*2);ctx.fill()}
- // Accessories accumulate as rewards are earned.
- if(rewards>=1){
+ // Only the latest accessory is worn.
+ if(rewards>0&&(rewards-1)%6===0){
  ctx.fillStyle='#ffcf54';ctx.fillRect(-7,-12,11,5);ctx.fillRect(-10,-8,17,2);
  }
- if(rewards>=2){
+ if(rewards>0&&(rewards-1)%6===1){
  ctx.strokeStyle='#4931a4';ctx.lineWidth=1.5;
  for(const ey of [-3,3]){ctx.beginPath();ctx.arc(4,ey,2.7,0,Math.PI*2);ctx.stroke()}
  }
- if(rewards>=3){
+ if(rewards>0&&(rewards-1)%6===2){
  ctx.fillStyle='#ff688e';ctx.fillRect(-8,-5,3,10);ctx.fillRect(-12,2,6,3);
  }
- if(rewards>=4){ctx.fillStyle='#ffd34d';ctx.beginPath();ctx.moveTo(-8,-12);ctx.lineTo(-8,-17);ctx.lineTo(-4,-14);ctx.lineTo(0,-18);ctx.lineTo(3,-12);ctx.closePath();ctx.fill()}
- if(rewards>=5){ctx.fillStyle='#ff72bd';ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(-14,-4);ctx.lineTo(-14,4);ctx.closePath();ctx.fill()}
- if(rewards>=6){ctx.fillStyle='#8466e8';ctx.fillRect(-18,-5,7,10)}
- if(rewards>6){ctx.strokeStyle=['#7ceaff','#ff9d59','#b6ff78'][Math.floor((rewards-7)/3)%3];ctx.lineWidth=2;ctx.strokeRect(-8,-13,15,3)}
+ if(rewards>0&&(rewards-1)%6===3){ctx.fillStyle='#ffd34d';ctx.beginPath();ctx.moveTo(-8,-12);ctx.lineTo(-8,-17);ctx.lineTo(-4,-14);ctx.lineTo(0,-18);ctx.lineTo(3,-12);ctx.closePath();ctx.fill()}
+ if(rewards>0&&(rewards-1)%6===4){ctx.fillStyle='#ff72bd';ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(-14,-4);ctx.lineTo(-14,4);ctx.closePath();ctx.fill()}
+ if(rewards>0&&(rewards-1)%6===5){ctx.fillStyle='#8466e8';ctx.fillRect(-18,-5,7,10)}
+ if(rewards>6&&(rewards-1)%6===0){ctx.strokeStyle=['#7ceaff','#ff9d59','#b6ff78'][Math.floor((rewards-7)/3)%3];ctx.lineWidth=2;ctx.strokeRect(-8,-13,15,3)}
  ctx.fillStyle='#ff87a6';ctx.beginPath();ctx.arc(9,0,2.4,0,Math.PI*2);ctx.fill();ctx.restore();
  // Draw the pursuing cat.
  const cx=cat[0]*20+10,cy=cat[1]*20+10;
- ctx.save();ctx.translate(cx,cy);if(score>=10)ctx.scale(1.6,1.6);
+ ctx.save();ctx.translate(cx,cy);
  ctx.fillStyle='#ffae62';ctx.beginPath();
  ctx.moveTo(-9,-2);ctx.lineTo(-8,-10);ctx.lineTo(-2,-6);
  ctx.lineTo(3,-6);ctx.lineTo(9,-10);ctx.lineTo(9,-1);
