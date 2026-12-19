@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rato Neon</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101522;color:#eaf2ff;font:16px system-ui;min-height:100vh;display:grid;place-items:center;padding:18px}main{width:min(100%,480px)}h1{margin:0;color:#83ffc1;font-size:2rem}p{color:#aab8cf;margin:8px 0 16px}.stats{display:flex;justify-content:space-between;margin:12px 0;font-weight:600}.board{position:relative;border:2px solid #35445c;border-radius:16px;overflow:hidden}canvas{display:block;width:100%;aspect-ratio:1;background:#151e30}.overlay{position:absolute;inset:0;background:#101522cc;display:grid;place-content:center;text-align:center;padding:20px}.overlay[hidden]{display:none}button{border:0;border-radius:12px;background:#83ffc1;color:#10251c;font:inherit;font-weight:700;padding:12px 18px;cursor:pointer;touch-action:manipulation}.actions{display:flex;gap:10px;margin-top:12px}.actions button{flex:1}.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center;margin:14px auto}.pad button{background:#26364d;color:white;padding:10px}.up{grid-column:2}.left{grid-column:1}.hint{font-size:.85rem;text-align:center}
+*{box-sizing:border-box}body{margin:0;background:#101522;color:#eaf2ff;font:16px system-ui;min-height:100vh;display:grid;place-items:center;padding:18px}main{width:min(100%,480px)}h1{margin:0;color:#83ffc1;font-size:2rem}p{color:#aab8cf;margin:8px 0 16px}.stats{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin:12px 0;font-weight:600}.board{position:relative;border:2px solid #35445c;border-radius:16px;overflow:hidden}canvas{display:block;width:100%;aspect-ratio:1;background:#151e30}.overlay{position:absolute;inset:0;background:#101522cc;display:grid;place-content:center;text-align:center;padding:20px}.overlay[hidden]{display:none}button{border:0;border-radius:12px;background:#83ffc1;color:#10251c;font:inherit;font-weight:700;padding:12px 18px;cursor:pointer;touch-action:manipulation}.actions{display:flex;gap:10px;margin-top:12px}.actions button{flex:1}.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center;margin:14px auto}.pad button{background:#26364d;color:white;padding:10px}.up{grid-column:2}.left{grid-column:1}.hint{font-size:.85rem;text-align:center}
 </style>
 </head>
 <body><main>
 <h1>🐭 Rato Neon</h1>
-<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede.</p>
-<div class="stats"><span>Pontos: <b id="score">0</b></span><span>Recorde: <b id="best">0</b></span><span id="shield">Escudo: 0</span></div>
+<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede. Aos 10 pontos, o gato cresce e acelera!</p>
+<div class="stats"><span>Pontos: <b id="score">0</b></span><span>Recorde: <b id="best">0</b></span><span id="shield">Escudo: 0</span><span id="level">Nível: 1</span></div>
 <div class="board"><canvas id="game" width="400" height="400" aria-label="Tabuleiro do jogo do rato"></canvas>
 <div class="overlay" id="overlay"><h2 id="message">Pronto?</h2><button id="start">Jogar</button></div></div>
 <div class="actions"><button id="pause">Pausa</button><button id="reset">Recomeçar</button></div>
@@ -44,7 +44,7 @@ function placeFood(){
 }
 function init(){
  clearTimeout(timer);snake=[[8,10],[7,10],[6,10]];dir=dirs.right;queued=null;score=0;food=[];lastAte=false;cat=[18,18];steps=0;shield=false;el('shield').textContent='Escudo: 0';
- el('score').textContent=0;placeFood();draw();
+ el('score').textContent=0;el('level').textContent='Nível: 1';placeFood();draw();
 }
 function draw(){
  ctx.fillStyle='#151e30';ctx.fillRect(0,0,400,400);
@@ -72,7 +72,7 @@ function draw(){
  ctx.fillStyle='#ff87a6';ctx.beginPath();ctx.arc(9,0,2.4,0,Math.PI*2);ctx.fill();ctx.restore();
  // Draw the pursuing cat.
  const cx=cat[0]*20+10,cy=cat[1]*20+10;
- ctx.save();ctx.translate(cx,cy);
+ ctx.save();ctx.translate(cx,cy);if(score>=10)ctx.scale(1.6,1.6);
  ctx.fillStyle='#ffae62';ctx.beginPath();
  ctx.moveTo(-9,-2);ctx.lineTo(-8,-10);ctx.lineTo(-2,-6);
  ctx.lineTo(3,-6);ctx.lineTo(9,-10);ctx.lineTo(9,-1);
@@ -132,10 +132,13 @@ function tick(){
  if(food[foodIndex][2]){shield=true;el('shield').textContent='Escudo: 1'}
  food.splice(foodIndex,1);el('score').textContent=score;
  if(score>best){best=score;el('best').textContent=best;try{localStorage.setItem('rato-neon-best',best)}catch{}}
+ if(score>=10&&el('level').textContent!=='Nível: 2'){
+ el('level').textContent='Nível: 2';
+ }
  placeFood();
  }else snake.pop();
  lastAte=eat;
- if(++steps%2===0)moveCat();
+ if(++steps%(score>=10?1:2)===0)moveCat();
  if(cat[0]===snake[0][0]&&cat[1]===snake[0][1]&&!absorbCatch()){
  state='over';draw();show('O gato apanhou-te!','Jogar de novo');return;
  }
