@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rato Neon</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101522;color:#eaf2ff;font:16px system-ui;min-height:100vh;display:grid;place-items:center;padding:18px}main{width:min(100%,480px)}h1{margin:0;color:#83ffc1;font-size:2rem}p{color:#aab8cf;margin:8px 0 16px}.stats{display:flex;justify-content:space-between;margin:12px 0;font-weight:600}.board{position:relative;border:2px solid #35445c;border-radius:16px;overflow:hidden}canvas{display:block;width:100%;aspect-ratio:1;background:#151e30}.overlay{position:absolute;inset:0;background:#101522cc;display:grid;place-content:center;text-align:center;padding:20px}.overlay[hidden]{display:none}button{border:0;border-radius:12px;background:#83ffc1;color:#10251c;font:inherit;font-weight:700;padding:12px 18px;cursor:pointer;touch-action:manipulation}.actions{display:flex;gap:10px;margin-top:12px}.actions button{flex:1}.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center;margin:14px auto}.pad button{background:#26364d;color:white;padding:10px}.up{grid-column:2}.left{grid-column:1}.hint{font-size:.85rem;text-align:center}
+</style>
+</head>
+<body><main>
+<h1>🐭 Rato Neon</h1>
+<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede.</p>
+<div class="stats"><span>Pontos: <b id="score">0</b></span><span>Recorde: <b id="best">0</b></span><span id="shield">Escudo: 0</span></div>
+<div class="board"><canvas id="game" width="400" height="400" aria-label="Tabuleiro do jogo do rato"></canvas>
+<div class="overlay" id="overlay"><h2 id="message">Pronto?</h2><button id="start">Jogar</button></div></div>
+<div class="actions"><button id="pause">Pausa</button><button id="reset">Recomeçar</button></div>
+<div class="pad"><button class="up" data-dir="up" aria-label="Cima">▲</button><button class="left" data-dir="left" aria-label="Esquerda">◀</button><button data-dir="down" aria-label="Baixo">▼</button><button data-dir="right" aria-label="Direita">▶</button></div>
+<p class="hint">Setas ou WASD para mover · Espaço para pausar · Desliza no tabuleiro no telemóvel</p>
+</main>
+<script>
+const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
+const el=id=>document.getElementById(id);
+const dirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+let snake,dir,queued,food=[],cat,shield=false,steps=0,lastAte=false,score=0,best=0,state='ready',timer;
+try{best=Number(localStorage.getItem('rato-neon-best'))||0}catch{}
+el('best').textContent=best;
+function placeFood(){
+ const occupied=new Set([...snake,...food,cat].map(([x,y])=>x+','+y));
+ while(food.length<8){
+ const free=[];
+ for(let y=0;y<20;y++)for(let x=0;x<20;x++)
+ if(!occupied.has(x+','+y))free.push([x,y]);
+ if(!free.length)break;
+ const [x,y]=free[Math.floor(Math.random()*free.length)];
+ food.push([x,y,Math.random()<0.1]);occupied.add(x+','+y);
+ const neighbours=Object.values(dirs).map(([dx,dy])=>[x+dx,y+dy])
+ .filter(([a,b])=>a>=0&&a<20&&b>=0&&b<20&&!occupied.has(a+','+b));
+ if(food.length<8&&neighbours.length){
+ const n=neighbours[Math.floor(Math.random()*neighbours.length)];
+ food.push([...n,Math.random()<0.1]);occupied.add(n.join(','));
+ }
+ }
+}
+function init(){
+ clearTimeout(timer);snake=[[8,10],[7,10],[6,10]];dir=dirs.right;queued=null;score=0;food=[];lastAte=false;cat=[18,18];steps=0;shield=false;el('shield').textContent='Escudo: 0';
+ el('score').textContent=0;placeFood();draw();
+}
+function draw(){
+ ctx.fillStyle='#151e30';ctx.fillRect(0,0,400,400);
+ ctx.strokeStyle='#202c40';ctx.lineWidth=1;
+ for(let i=0;i<=400;i+=20){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,400);ctx.moveTo(0,i);ctx.lineTo(400,i);ctx.stroke()}
+ for(const cheese of food){
+ const x=cheese[0]*20,y=cheese[1]*20;
+ ctx.fillStyle=cheese[2]?'#c793ff':'#ffcf54';ctx.beginPath();ctx.moveTo(x+2,y+15);ctx.lineTo(x+17,y+15);ctx.lineTo(x+17,y+5);ctx.closePath();ctx.fill();
+ ctx.fillStyle=cheese[2]?'#8042c5':'#d99a2d';for(const [dx,dy] of [[12,11],[15,8],[7,14]]){ctx.beginPath();ctx.arc(x+dx,y+dy,1.5,0,Math.PI*2);ctx.fill()}
+ }
+ // A pink trail follows the mouse as it grows.
+ if(snake.length>1){
+ ctx.strokeStyle='#e99bb3';ctx.lineWidth=5;ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.beginPath();snake.forEach(([x,y],i)=>{if(i)ctx.lineTo(x*20+10,y*20+10);else ctx.moveTo(x*20+10,y*20+10)});ctx.stroke();
+ }
+ const x=snake[0][0]*20+10,y=snake[0][1]*20+10;
+ ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dir[1],dir[0]));
+ if(shield){ctx.strokeStyle='#8de5ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.stroke()}
+ ctx.fillStyle='#aab8cf';ctx.beginPath();ctx.ellipse(-1,0,9,7,0,0,Math.PI*2);ctx.fill();
+ for(const ey of [-5,5]){
+ ctx.fillStyle='#aab8cf';ctx.beginPath();ctx.arc(-4,ey,4,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#efadc0';ctx.beginPath();ctx.arc(-4,ey,2.4,0,Math.PI*2);ctx.fill();
+ }
+ ctx.fillStyle='#151e30';for(const ey of [-3,3]){ctx.beginPath();ctx.arc(4,ey,1.6,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle='#ff87a6';ctx.beginPath();ctx.arc(9,0,2.4,0,Math.PI*2);ctx.fill();ctx.restore();
+ // Draw the pursuing cat.
+ const cx=cat[0]*20+10,cy=cat[1]*20+10;
+ ctx.save();ctx.translate(cx,cy);
+ ctx.fillStyle='#ffae62';ctx.beginPath();
+ ctx.moveTo(-9,-2);ctx.lineTo(-8,-10);ctx.lineTo(-2,-6);
+ ctx.lineTo(3,-6);ctx.lineTo(9,-10);ctx.lineTo(9,-1);
+ ctx.quadraticCurveTo(10,9,0,9);ctx.quadraticCurveTo(-10,9,-9,-2);ctx.fill();
+ ctx.fillStyle='#342332';for(const ex of [-4,4]){ctx.beginPath();ctx.arc(ex,0,1.8,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle='#d75972';ctx.beginPath();ctx.arc(0,4,1.6,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+function show(msg,button){el('message').textContent=msg;el('start').textContent=button;el('overlay').hidden=false}
+function schedule(){clearTimeout(timer);if(state==='playing')timer=setTimeout(tick,Math.max(65,155-score*2))}
+function moveCat(){
+ // Breadth-first search finds a short route around the mouse's tail.
+ const target=snake[0], queue=[[cat,null]], seen=new Set([cat.join(',')]);
+ const blocked=new Set(snake.slice(1).map(p=>p.join(',')));
+ for(let i=0;i<queue.length;i++){
+ const [p,first]=queue[i];
+ if(p[0]===target[0]&&p[1]===target[1]){if(first)cat=first;return}
+ for(const [dx,dy] of Object.values(dirs)){
+ const n=[p[0]+dx,p[1]+dy], key=n.join(',');
+ if(n.some(v=>v<0||v>=20)||seen.has(key)||blocked.has(key))continue;
+ seen.add(key);queue.push([n,first||n]);
+ }
+ }
+}
+function absorbCatch(){
+ if(!shield)return false;
+ shield=false;el('shield').textContent='Escudo: 0';
+ const occupied=new Set([...snake,...food].map(p=>p.slice(0,2).join(',')));
+ let far=null,distance=-1;
+ for(let y=0;y<20;y++)for(let x=0;x<20;x++){
+ if(occupied.has(x+','+y))continue;
+ const d=Math.abs(x-snake[0][0])+Math.abs(y-snake[0][1]);
+ if(d>distance){distance=d;far=[x,y]}
+ }
+ if(far)cat=far;
+ return true;
+}
+function tick(){
+ if(state!=='playing')return;
+ if(queued){dir=queued;queued=null}
+ const head=[snake[0][0]+dir[0],snake[0][1]+dir[1]];
+ if(head.some(v=>v<0||v>=20)&&shield){
+ shield=false;el('shield').textContent='Escudo: 0';
+ head[0]=(head[0]+20)%20;head[1]=(head[1]+20)%20;
+ }
+ const foodIndex=food.findIndex(([x,y])=>x===head[0]&&y===head[1]);
+ const eat=foodIndex!==-1;
+ const body=eat?snake:snake.slice(0,-1);
+ if(head[0]===cat[0]&&head[1]===cat[1]){
+ if(!absorbCatch()){state='over';show('O gato apanhou-te!','Jogar de novo');return}
+ }
+ if(head.some(v=>v<0||v>=20)||body.some(s=>s[0]===head[0]&&s[1]===head[1])){
+ state='over';show('Fim do jogo','Jogar de novo');return;
+ }
+ snake.unshift(head);
+ if(eat){score+=lastAte?2:1;
+ if(food[foodIndex][2]){shield=true;el('shield').textContent='Escudo: 1'}
+ food.splice(foodIndex,1);el('score').textContent=score;
+ if(score>best){best=score;el('best').textContent=best;try{localStorage.setItem('rato-neon-best',best)}catch{}}
+ placeFood();
+ }else snake.pop();
+ lastAte=eat;
+ if(++steps%2===0)moveCat();
+ if(cat[0]===snake[0][0]&&cat[1]===snake[0][1]&&!absorbCatch()){
+ state='over';draw();show('O gato apanhou-te!','Jogar de novo');return;
+ }
+ if(snake.length===400){state='over';draw();show('Ganhaste!','Jogar de novo');return}
+ draw();schedule();
+}
+function start(){if(state==='over')init();state='playing';el('overlay').hidden=true;schedule()}
+function pause(){if(state==='playing'){state='paused';clearTimeout(timer);show('Em pausa','Continuar')}else if(state==='paused')start()}
+function steer(d){if(state!=='playing'||queued)return;const v=dirs[d];if(v[0]!==-dir[0]||v[1]!==-dir[1])queued=v}
+el('start').onclick=start;el('pause').onclick=pause;
+el('reset').onclick=()=>{state='ready';init();start()};
+document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>steer(b.dataset.dir));
+const keys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
+document.addEventListener('keydown',e=>{if(keys[e.key]){e.preventDefault();steer(keys[e.key])}else if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();pause()}});
+let touch;
+canvas.addEventListener('touchstart',e=>{touch=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});
+canvas.addEventListener('touchend',e=>{if(!touch)return;let x=e.changedTouches[0].clientX-touch[0],y=e.changedTouches[0].clientY-touch[1];if(Math.max(Math.abs(x),Math.abs(y))>15)steer(Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up'));touch=null});
+canvas.style.touchAction='none';
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pause()});
+init();
+</script></body></html>
