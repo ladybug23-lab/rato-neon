@@ -22,8 +22,9 @@ h1{color:#8dffdf;text-shadow:0 0 14px #2cf5c778}
 </head>
 <body><main>
 <h1>🐭 Rato Neon</h1>
-<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede. Com o escudo, o rato vira junto à parede. A cada 5 pontos ganhas um acessório e um poder. Aos 10 pontos, o gato acelera!</p>
+<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede. Com o escudo, o rato vira junto à parede. A cada 5 pontos ganhas um acessório e um poder. Aos 10 pontos, o gato acelera. Aos 20, chega um amigo para ajudar!</p>
 <div class="stats"><span>Pontos: <b id="score">0</b></span><span>Recorde: <b id="best">0</b></span><span id="shield">Escudo: 0</span><span id="level">Nível: 1</span></div>
+<p id="friendStatus" hidden>🐹 Amigo ativo · Apanha queijos próximos</p>
 <p id="rewards" role="status">Próxima recompensa aos 5 pontos.</p>
 <div class="board"><canvas id="game" width="400" height="400" aria-label="Tabuleiro do jogo do rato"></canvas>
 <div class="overlay" id="overlay"><h2 id="message">Pronto?</h2><button id="start">Jogar</button></div></div>
@@ -36,7 +37,7 @@ const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
 const el=id=>document.getElementById(id);
 const dirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 let snake,dir,queued,food=[],cat,shield=false,steps=0,lastAte=false,score=0,best=0,state='ready',timer;
-let rewards=0,freezeTicks=0,doubleTicks=0,rewardMessage='';
+let rewards=0,freezeTicks=0,doubleTicks=0,rewardMessage='',friend=false,friendPos=[0,0];
 try{best=Number(localStorage.getItem('rato-neon-best'))||0}catch{}
 el('best').textContent=best;
 function placeFood(){
@@ -57,7 +58,7 @@ function placeFood(){
  }
 }
 function init(){
- clearTimeout(timer);snake=[[8,10],[7,10],[6,10]];dir=dirs.right;queued=null;score=0;food=[];lastAte=false;cat=[18,18];steps=0;shield=false;rewards=0;freezeTicks=0;doubleTicks=0;rewardMessage='';el('shield').textContent='Escudo: 0';
+ clearTimeout(timer);snake=[[8,10],[7,10],[6,10]];dir=dirs.right;queued=null;score=0;food=[];lastAte=false;cat=[18,18];steps=0;shield=false;rewards=0;freezeTicks=0;doubleTicks=0;rewardMessage='';friend=false;el('friendStatus').hidden=true;el('shield').textContent='Escudo: 0';
  updateRewards();el('score').textContent=0;el('level').textContent='Nível: 1';placeFood();draw();
 }
 const accessories=['Chapéu','Óculos','Cachecol','Coroa','Laço','Capa'];
@@ -81,6 +82,43 @@ function grantRewards(){
  }
  updateRewards();
 }
+function addFriend(){
+ if(!friend&&score>=20){
+ friend=true;friendPos=[...snake[Math.min(2,snake.length-1)]];
+ el('friendStatus').hidden=false;
+ }
+}
+function moveFriend(){
+ if(!friend)return;
+ // Follow the mouse, then collect one nearby cheese every six steps.
+ friendPos=[...snake[Math.min(2,snake.length-1)]];
+ if(steps%6!==0)return;
+ const i=food.findIndex(([x,y])=>Math.abs(x-friendPos[0])+Math.abs(y-friendPos[1])===1);
+ if(i<0)return;
+ const cheese=food.splice(i,1)[0];
+ score+=doubleTicks>0?2:1;
+ if(cheese[2]){shield=true;el('shield').textContent='Escudo: 1'}
+ el('score').textContent=score;
+ if(score>best){best=score;el('best').textContent=best;try{localStorage.setItem('rato-neon-best',best)}catch{}}
+ grantRewards();placeFood();
+}
+function disco(){
+ const x=370,y=20;
+ ctx.save();
+ const colors=['#fa65db','#5beaff','#a68aff'];
+ colors.forEach((c,i)=>{
+ ctx.fillStyle=c+'22';ctx.beginPath();ctx.moveTo(x,y);
+ ctx.lineTo(x-60-i*35,105+i*17);ctx.lineTo(x-25-i*35,118+i*17);ctx.closePath();ctx.fill();
+ });
+ ctx.strokeStyle='#c1a8ff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,10);ctx.stroke();
+ ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.clip();
+ ctx.fillStyle='#8494c6';ctx.fillRect(x-10,y-10,20,20);
+ for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+ ctx.fillStyle=['#e4faff','#af89ff','#64cfff','#ff8ce4'][(row+col+Math.floor(steps/5))%4];
+ ctx.fillRect(x-10+col*4,y-10+row*4,3.3,3.3);
+ }
+ ctx.restore();
+}
 function draw(){
  const glow=ctx.createLinearGradient(0,0,400,400);
  glow.addColorStop(0,'#24133f');glow.addColorStop(.5,'#121b36');glow.addColorStop(1,'#07354a');
@@ -94,6 +132,14 @@ function draw(){
  const x=cheese[0]*20,y=cheese[1]*20;
  ctx.fillStyle=cheese[2]?'#c793ff':'#ffcf54';ctx.beginPath();ctx.moveTo(x+2,y+15);ctx.lineTo(x+17,y+15);ctx.lineTo(x+17,y+5);ctx.closePath();ctx.fill();
  ctx.fillStyle=cheese[2]?'#8042c5':'#d99a2d';for(const [dx,dy] of [[12,11],[15,8],[7,14]]){ctx.beginPath();ctx.arc(x+dx,y+dy,1.5,0,Math.PI*2);ctx.fill()}
+ }
+ disco();
+ if(friend){
+ const x=friendPos[0]*20+10,y=friendPos[1]*20+10;
+ ctx.fillStyle='#f6b56c';ctx.beginPath();ctx.ellipse(x,y,8,7,0,0,Math.PI*2);ctx.fill();
+ for(const dx of [-5,5]){ctx.beginPath();ctx.arc(x+dx,y-5,3.5,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle='#332039';for(const dx of [-3,3]){ctx.beginPath();ctx.arc(x+dx,y-1,1.4,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle='#fff0c5';ctx.beginPath();ctx.ellipse(x,y+3,4,2.5,0,0,Math.PI*2);ctx.fill();
  }
  // A pink trail follows the mouse as it grows.
  if(snake.length>1){
@@ -202,7 +248,7 @@ function tick(){
  placeFood();
  }else snake.pop();
  lastAte=eat;
- steps++;
+ steps++;addFriend();moveFriend();
  if(freezeTicks>0)freezeTicks--;
  else if(steps%(score>=10?1:2)===0)moveCat();
  if(doubleTicks>0)doubleTicks--;
