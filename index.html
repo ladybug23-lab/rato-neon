@@ -18,11 +18,15 @@ main{padding:18px;border:1px solid #a68aff45;border-radius:24px;
  background:#11152bd9;box-shadow:0 0 32px #8b5cf633,0 0 70px #13c5ff19}
 h1{color:#8dffdf;text-shadow:0 0 14px #2cf5c778}
 .board{border:2px solid #a777ff;box-shadow:0 0 14px #a855f788,0 0 25px #22d3ee33}
+
+body.jungle{background-image:radial-gradient(ellipse at 10% 20%,#2b8a5580,transparent 42%),radial-gradient(ellipse at 90% 80%,#a7d34a44,transparent 40%),linear-gradient(135deg,#102b22,#123e32,#071f21)}
+.jungle main{background:#10291fe6;border-color:#76df9670;box-shadow:0 0 32px #35d07a44}
+.jungle .board{border-color:#72e8a4;box-shadow:0 0 18px #42e89066}
 </style>
 </head>
 <body><main>
 <h1>🐭 Rato Neon</h1>
-<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede. Com o escudo, o rato vira junto à parede. A cada 5 pontos ganhas um acessório e um poder. Aos 10 pontos, o gato acelera. Aos 20, chega um amigo para ajudar!</p>
+<p>Apanha queijos. Se apanhares dois em movimentos seguidos, o segundo vale 2 pontos! Os queijos roxos dão um escudo contra o gato ou uma parede. Com o escudo, o rato vira junto à parede. A cada 5 pontos ganhas um acessório e um poder. Aos 10 pontos, o gato acelera. Aos 20, chega um amigo para ajudar. Aos 25, entras na selva!</p>
 <div class="stats"><span>Pontos: <b id="score">0</b></span><span>Recorde: <b id="best">0</b></span><span id="shield">Escudo: 0</span><span id="level">Nível: 1</span></div>
 <p id="friendStatus" hidden>🐹 Amigo ativo · Apanha queijos próximos</p>
 <p id="rewards" role="status">Próxima recompensa aos 5 pontos.</p>
@@ -119,20 +123,41 @@ function disco(){
  }
  ctx.restore();
 }
+function jungleDecor(){
+ // Leaves and hanging vines frame the play area.
+ ctx.save();
+ for(let side=0;side<2;side++){
+ ctx.save();if(side){ctx.translate(400,0);ctx.scale(-1,1)}
+ ctx.strokeStyle='#48a36580';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(5,0);ctx.bezierCurveTo(35,65,-12,110,12,175);ctx.stroke();
+ for(let i=0;i<8;i++){
+ const y=12+i*22,x=8+Math.sin(i*1.6)*7;
+ ctx.save();ctx.translate(x,y);ctx.rotate(i%2?-.7:.7);
+ ctx.fillStyle=i%2?'#3caa6480':'#77c65566';
+ ctx.beginPath();ctx.ellipse(9,0,13,4,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ ctx.restore();
+ }
+ ctx.restore();
+}
 function draw(){
+ const jungle=score>=25;
+ document.body.classList.toggle('jungle',jungle);
  const glow=ctx.createLinearGradient(0,0,400,400);
- glow.addColorStop(0,'#24133f');glow.addColorStop(.5,'#121b36');glow.addColorStop(1,'#07354a');
+ if(jungle){glow.addColorStop(0,'#163d26');glow.addColorStop(.5,'#102e25');glow.addColorStop(1,'#205441')}
+ else{glow.addColorStop(0,'#24133f');glow.addColorStop(.5,'#121b36');glow.addColorStop(1,'#07354a')}
  ctx.fillStyle=glow;ctx.fillRect(0,0,400,400);
  const halo=ctx.createRadialGradient(340,55,0,340,55,190);
  halo.addColorStop(0,'#d946ef35');halo.addColorStop(1,'#d946ef00');
  ctx.fillStyle=halo;ctx.fillRect(0,0,400,400);
- ctx.strokeStyle='#79bfff25';ctx.lineWidth=1;
+ ctx.strokeStyle=jungle?'#9df6a51a':'#79bfff25';ctx.lineWidth=1;
  for(let i=0;i<=400;i+=20){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,400);ctx.moveTo(0,i);ctx.lineTo(400,i);ctx.stroke()}
  for(const cheese of food){
  const x=cheese[0]*20,y=cheese[1]*20;
  ctx.fillStyle=cheese[2]?'#c793ff':'#ffcf54';ctx.beginPath();ctx.moveTo(x+2,y+15);ctx.lineTo(x+17,y+15);ctx.lineTo(x+17,y+5);ctx.closePath();ctx.fill();
  ctx.fillStyle=cheese[2]?'#8042c5':'#d99a2d';for(const [dx,dy] of [[12,11],[15,8],[7,14]]){ctx.beginPath();ctx.arc(x+dx,y+dy,1.5,0,Math.PI*2);ctx.fill()}
  }
+ if(jungle)jungleDecor();
  disco();
  if(friend){
  const x=friendPos[0]*20+10,y=friendPos[1]*20+10;
